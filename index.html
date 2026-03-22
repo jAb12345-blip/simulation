@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Simulated Reality: Neoglyph Edition</title>
+<style>
+/* Enhanced Styles for Neoglyph Edition */
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#000;font-family:'Courier New',monospace;color:#1D9E75;overflow:hidden}
+#wrap{display:flex;flex-direction:column;width:100vw;height:100vh}
+#c{flex:1;display:block;width:100%;min-height:0}
+#panel{height:160px;background:#04070f;border-top:1px solid #0a2a14;display:flex;flex-direction:column;flex-shrink:0}
+#tabs{display:flex;height:28px;border-bottom:1px solid #0a2a14;flex-shrink:0}
+.tab{padding:0 18px;font-size:9px;letter-spacing:.15em;cursor:pointer;color:#085041;border-right:1px solid #0a2a14;display:flex;align-items:center;transition: 0.3s;}
+.tab.on{color:#1D9E75;background:rgba(29,158,117,.1);box-shadow: inset 0 -2px 0 #1D9E75;}
+#hud{position:fixed;top:0;left:0;right:0;pointer-events:none;z-index:50;text-shadow: 0 0 5px #000;}
+#tl, #tr{padding: 15px; font-size: 10px; letter-spacing: 0.1em;}
+.glitch-text{animation: glitch 1s infinite alternate;}
+@keyframes glitch {
+  0% { transform: skew(0deg); }
+  20% { transform: skew(2deg); color: #ff00c1; }
+  40% { transform: skew(-2deg); }
+  100% { transform: skew(0deg); }
+}
+.btn{background:transparent;border:1px solid #0a3a1a;color:#0F6E56;padding:5px 12px;font-family:inherit;font-size:9px;cursor:pointer;margin: 2px;}
+.btn:hover{border-color:#1D9E75;color:#1D9E75;background:rgba(29,158,117,.1)}
+</style>
+</head>
+<body>
+
+<div id="wrap">
+    <canvas id="c"></canvas>
+    <div id="hud">
+        <div id="tl" style="position:absolute; top:10px; left:10px;">
+            <div id="status" style="color:#5DCAA5; font-weight:bold;">SYSTEM: ONLINE</div>
+            <div>POP: <span id="sP">0</span> | GDP: <span id="eG" style="color:#EF9F27">$0</span></div>
+            <div id="weather" style="font-size:8px; color:#534AB7;">WEATHER: STABLE</div>
+        </div>
+        <div id="tr" style="position:absolute; top:10px; right:10px; text-align:right;">
+            <div>IRON: <span id="eI">0</span> | STONE: <span id="eSt">0</span></div>
+            <div>TECH: <span id="eT">PRIMITIVE</span></div>
+            <div id="integrity" style="font-size:8px; color:#E24B4A;">INTEGRITY: 100%</div>
+        </div>
+    </div>
+    
+    <div id="br" style="position:fixed; bottom:170px; right:10px; display:flex; gap:5px;">
+        <button class="btn" onclick="spawnBeing()">+BEING</button>
+        <button class="btn" onclick="addRes()">+RESOURCES</button>
+        <button class="btn" style="border-color:#534AB7; color:#AFA9EC;" onclick="triggerSingularity()">SINGULARITY</button>
+    </div>
+
+    <div id="panel">
+        <div id="tabs">
+            <div class="tab on">NEURAL NETWORK</div>
+            <div class="tab">INFRASTRUCTURE</div>
+            <div class="tab">SYSTEM CORE</div>
+        </div>
+        <div id="tc" style="padding:10px; font-size:9px; color:#085041;">
+            Initializing Neoglyph OS... Data streams synchronized.
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+<script>
+'use strict';
+
+// ═══ EXTENDED STATE ═══
+let E = { food:1000, wood:1000, stone:500, iron:200, tech:0, gdp:0, integrity:100 };
+let weather = 'CLEAR';
+let singularityReached = false;
+
+// ═══ THREE.JS SETUP ═══
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x02040a);
+scene.fog = new THREE.FogExp2(0x02040a, 0.002);
+
+const renderer = new THREE.WebGLRenderer({canvas:document.getElementById('c'), antialias:true});
+renderer.setSize(window.innerWidth, window.innerHeight - 160);
+renderer.setPixelRatio(window.devicePixelRatio);
+
+const cam = new THREE.PerspectiveCamera(60, window.innerWidth/(window.innerHeight-160), 0.1, 5000);
+cam.position.set(200, 150, 200);
+
+const orbit = new THREE.OrbitControls(cam, renderer.domElement);
+orbit.enableDamping = true;
+
+// ═══ NEOGLYPH LIGHTING ═══
+const mainLight = new THREE.DirectionalLight(0x534AB7, 1.5);
+mainLight.position.set(100, 200, 100);
+scene.add(mainLight);
+scene.add(new THREE.AmbientLight(0x1D9E75, 0.3));
+
+// ═══ THE GRID (GROUND) ═══
+const gridGeo = new THREE.PlaneGeometry(2000, 2000, 50, 50);
+const gridMat = new THREE.MeshStandardMaterial({ 
+    color: 0x0a2a14, 
+    wireframe: true,
+    emissive: 0x05150a
+});
+const ground = new THREE.Mesh(gridGeo, gridMat);
+ground.rotation.x = -Math.PI/2;
+scene.add(ground);
+
+// ═══ HIVE BUILDING (PROCEDURAL) ═══
+function createHiveBuilding(x, z) {
+    const group = new THREE.Group();
+    const height = 20 + Math.random() * 60;
+    
+    // Core structure
+    const bodyGeo = new THREE.BoxGeometry(15, height, 15);
+    const bodyMat = new THREE.MeshStandardMaterial({ 
+        color: 0x111111, 
+        roughness: 0.1, 
+        metalness: 0.8 
+    });
+    const body = new THREE.Mesh(bodyGeo, bodyMat);
+    body.position.y = height/2;
+    group.add(body);
+
+    // Neon Strips
+    const neonGeo = new THREE.BoxGeometry(16, 2, 16);
+    const neonMat = new THREE.MeshStandardMaterial({ color: 0x1D9E75, emissive: 0x1D9E75 });
+    for(let i=0; i<5; i++) {
+        const strip = new THREE.Mesh(neonGeo, neonMat);
+        strip.position.y = (height / 5) * i;
+        group.add(strip);
+    }
+
+    group.position.set(x, 0, z);
+    scene.add(group);
+    return group;
+}
+
+// ═══ CORE LOGIC ═══
+function updateSystem() {
+    // 1. Economic Fluctuation
+    E.gdp += Math.random() * 10;
+    
+    // 2. Resource Decay & Integrity
+    if(E.iron <= 0 || E.stone <= 0) {
+        E.integrity = Math.max(0, E.integrity - 0.5);
+        document.getElementById('status').classList.add('glitch-text');
+        document.getElementById('status').innerText = "SYSTEM: CRITICAL";
+    } else {
+        E.integrity = Math.min(100, E.integrity + 0.1);
+        document.getElementById('status').classList.remove('glitch-text');
+        document.getElementById('status').innerText = "SYSTEM: ONLINE";
+    }
+
+    // 3. Dynamic Weather Logic
+    if(E.iron > 2000) {
+        weather = 'CYBER-FOG';
+        scene.fog.density = 0.015;
+        scene.background.setHex(0x2a1005);
+    } else {
+        weather = 'CLEAR';
+        scene.fog.density = 0.002;
+        scene.background.setHex(0x02040a);
+    }
+
+    // UI Updates
+    document.getElementById('eG').innerText = "$" + Math.floor(E.gdp).toLocaleString();
+    document.getElementById('eI').innerText = E.iron;
+    document.getElementById('eSt').innerText = E.stone;
+    document.getElementById('weather').innerText = "WEATHER: " + weather;
+    document.getElementById('integrity').innerText = "INTEGRITY: " + Math.floor(E.integrity) + "%";
+}
+
+function triggerSingularity() {
+    singularityReached = true;
+    gridMat.emissive.setHex(0x534AB7);
+    gridMat.color.setHex(0xAFA9EC);
+    E.tech = 5;
+    document.getElementById('eT').innerText = "SINGULARITY";
+    for(let i=0; i<10; i++) {
+        createHiveBuilding(Math.random()*400-200, Math.random()*400-200);
+    }
+}
+
+function spawnBeing() {
+    E.iron -= 10;
+    E.stone -= 10;
+    document.getElementById('sP').innerText = parseInt(document.getElementById('sP').innerText) + 1;
+}
+
+function addRes() {
+    E.iron += 500;
+    E.stone += 500;
+}
+
+// ═══ ANIMATION LOOP ═══
+function animate() {
+    requestAnimationFrame(animate);
+    orbit.update();
+    updateSystem();
+    renderer.render(scene, cam);
+}
+
+// Initial Buildings
+for(let i=0; i<15; i++) {
+    createHiveBuilding(Math.random()*600-300, Math.random()*600-300);
+}
+
+animate();
+
+window.addEventListener('resize', () => {
+    cam.aspect = window.innerWidth / (window.innerHeight - 160);
+    cam.updateProjectionMatrix();
+    renderer.setSize(window.innerWidth, window.innerHeight - 160);
+});
+</script>
+</body>
+</html>
